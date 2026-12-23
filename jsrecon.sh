@@ -20,6 +20,9 @@ while getopts "d:o:t:c:h" opt; do
   esac
 done
 [[ -z "$DOMAIN" ]] && usage
+# normalize: strip scheme, path, port, trailing slash, "*." -> bare domain
+DOMAIN="$(echo "$DOMAIN" | sed -E 's#^[a-zA-Z]+://##; s#[/?].*$##; s#:[0-9]+$##; s#^\*\.##' | tr 'A-Z' 'a-z')"
+[[ "$DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || { echo "Invalid domain: $DOMAIN"; exit 1; }
 OUTDIR="${OUTDIR:-recon_${DOMAIN}}"
 mkdir -p "$OUTDIR"
 
@@ -27,44 +30,66 @@ log() { echo -e "\e[1;32m[+]\e[0m $*"; }
 err() { echo -e "\e[1;31m[-]\e[0m $*" >&2; }
 
 # ---------- dependency check / install ----------
-export PATH="$PATH:$HOME/go/bin:/usr/local/go/bin"
+GOBIN_DIR="$(go env GOPATH 2>/dev/null || echo "$HOME/go")/bin"
+LOCAL_GO="$HOME/.local/go"
+# our Go tools first so they win over same-named binaries (e.g. Python httpx)
+export PATH="$LOCAL_GO/bin:$HOME/go/bin:$GOBIN_DIR:$PATH"
+MIN_GO_MINOR=24
 
-ensure_go() {
-  command -v go >/dev/null && return
-  log "Go not found, installing..."
-  if command -v apt-get >/dev/null; then sudo apt-get update -y && sudo apt-get install -y golang-go git
-  elif command -v dnf >/dev/null; then sudo dnf install -y golang git
-  elif command -v pacman >/dev/null; then sudo pacman -Sy --noconfirm go git
-  elif command -v brew >/dev/null; then brew install go git
-  else err "Install Go manually: https://go.dev/dl/"; exit 1; fi
+go_ok() {
+  command -v go >/dev/null || return 1
+  local v; v="$(go env GOVERSION 2>/dev/null | sed -E 's/^go1\.([0-9]+).*/\1/')"
+  [[ "$v" =~ ^[0-9]+$ ]] && (( v >= MIN_GO_MINOR ))
 }
 
-# httpx may be installed as httpx-toolkit (Kali) or httpx (go install)
+ensure_go() {
+  go_ok && return
+  log "Go >= 1.$MIN_GO_MINOR not found, installing latest Go to $LOCAL_GO ..."
+  local os arch ver
+  os="$(uname -s | tr 'A-Z' 'a-z')"
+  case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; armv*) arch=armv6l ;; *) err "Unsupported arch"; exit 1 ;; esac
+  ver="$(curl -fsSL 'https://go.dev/VERSION?m=text' | head -1)"
+  rm -rf "$LOCAL_GO"; mkdir -p "$HOME/.local"
+  curl -fsSL "https://go.dev/dl/${ver}.${os}-${arch}.tar.gz" | tar -xz -C "$HOME/.local"
+  hash -r
+  go_ok || { err "Go install failed"; exit 1; }
+  log "Installed $(go version)"
+}
+
+is_pd_httpx() { "$1" -version 2>&1 | grep -qi 'projectdiscovery\|current version'; }
 HTTPX=""
 resolve_httpx() {
-  if command -v httpx-toolkit >/dev/null; then HTTPX=httpx-toolkit
-  elif command -v httpx >/dev/null && httpx -version 2>&1 | grep -qi projectdiscovery; then HTTPX=httpx
-  fi
+  HTTPX=""
+  if command -v httpx-toolkit >/dev/null; then HTTPX=httpx-toolkit; return; fi
+  for c in "$HOME/go/bin/httpx" "$GOBIN_DIR/httpx" "$(command -v httpx || true)"; do
+    [[ -x "$c" ]] && is_pd_httpx "$c" && { HTTPX="$c"; return 0; }
+  done
+  return 0
 }
 
 install_tools() {
-  grep -vE '^\s*(#|$)' "$REQ_FILE" | while IFS='|' read -r tool pkg; do
+  local tool pkg
+  while IFS='|' read -r tool pkg; do
     tool="$(echo "$tool" | xargs)"; pkg="$(echo "$pkg" | xargs)"
     if [[ "$tool" == "httpx" ]]; then resolve_httpx; [[ -n "$HTTPX" ]] && continue
     elif command -v "$tool" >/dev/null; then continue; fi
     ensure_go
     log "Installing $tool ..."
-    go install -v "$pkg" || { err "Failed to install $tool"; exit 1; }
-  done
+    GOTOOLCHAIN=auto go install "$pkg" || { err "Failed to install $tool"; exit 1; }
+    hash -r
+  done < <(grep -vE '^\s*(#|$)' "$REQ_FILE")
   resolve_httpx
-  [[ -z "$HTTPX" ]] && { err "httpx not available"; exit 1; }
+  [[ -n "$HTTPX" ]] || { err "ProjectDiscovery httpx not available"; exit 1; }
 }
 
 ensure_templates() {
   if [[ ! -d "$TEMPLATES" ]]; then
     log "Nuclei templates not found at $TEMPLATES, downloading..."
-    nuclei -update-templates -silent || true
-    TEMPLATES="${HOME}/nuclei-templates/http/exposures/"
+    nuclei -update-templates -silent >/dev/null 2>&1 || nuclei -ut >/dev/null 2>&1 || true
+    local t
+    for t in "$HOME/nuclei-templates" "$HOME/.local/nuclei-templates"; do
+      [[ -d "$t/http/exposures" ]] && { TEMPLATES="$t/http/exposures/"; break; }
+    done
     [[ -d "$TEMPLATES" ]] || { err "Templates still missing: $TEMPLATES"; exit 1; }
   fi
 }
@@ -87,7 +112,7 @@ log "    $(wc -l < subdomains_alive.txt) live hosts"
 log "3/6 Crawling URLs (katana)"
 katana -list subdomains_alive.txt -silent \
   -ps -pss waybackarchive,commoncrawl,alienvault \
-  -kf -jc -fx \
+  -kf all -jc -fx \
   -ef woff,css,png,svg,jpg,woff2,jpeg,gif | sort -u > allurls.txt
 log "    $(wc -l < allurls.txt) URLs"
 
