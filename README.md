@@ -7,7 +7,7 @@ Automated recon pipeline that enumerates subdomains, finds live hosts, crawls UR
 ## Pipeline
 
 ```
-subfinder → httpx → katana → grep .js → nuclei (exposures)
+subfinder → httpx → katana + gau → grep .js → nuclei (exposures)
                           └→ grep sensitive extensions
 ```
 
@@ -15,7 +15,7 @@ subfinder → httpx → katana → grep .js → nuclei (exposures)
 |------|------|--------|
 | 1. Subdomain enumeration | subfinder | `subdomain.txt` |
 | 2. Live host probing | httpx / httpx-toolkit | `subdomains_alive.txt` |
-| 3. URL crawling (+ Wayback, CommonCrawl, AlienVault) | katana | `allurls.txt` |
+| 3. URL collection: live crawl + archives (Wayback, CommonCrawl, AlienVault OTX, urlscan) | katana + gau | `allurls.txt` |
 | 4. JS file extraction | grep | `js.txt` |
 | 5. Secret/exposure scan on JS | nuclei | `nuclei_js_results.txt` |
 | 6. Sensitive file discovery | grep | `sensitive_files.txt` |
@@ -30,6 +30,7 @@ Tools listed in [`requirements.txt`](requirements.txt) are **checked and install
 - [subfinder](https://github.com/projectdiscovery/subfinder)
 - [httpx](https://github.com/projectdiscovery/httpx) (Kali's `httpx-toolkit` is used if present; the unrelated Python `httpx` CLI is detected and ignored)
 - [katana](https://github.com/projectdiscovery/katana)
+- [gau](https://github.com/lc/gau)
 - [nuclei](https://github.com/projectdiscovery/nuclei) + [nuclei-templates](https://github.com/projectdiscovery/nuclei-templates)
 
 ## Installation
@@ -87,6 +88,8 @@ Sensitive extensions matched: `txt log cache secret db backup yml json gz rar zi
 recon_example.com/
 ├── subdomain.txt
 ├── subdomains_alive.txt
+├── katana_urls.txt
+├── gau_urls.txt
 ├── allurls.txt
 ├── js.txt
 ├── nuclei_js_results.txt
