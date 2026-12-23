@@ -1,0 +1,7 @@
+# Tools required by jsrecon.sh (installed automatically by the script if missing)
+# format: tool_binary | go install path
+subfinder | github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
+httpx     | github.com/projectdiscovery/httpx/cmd/httpx@latest
+katana    | github.com/projectdiscovery/katana/cmd/katana@latest
+nuclei    | github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
+# System deps: golang (>=1.22), git, grep
