@@ -109,12 +109,18 @@ log "2/6 Probing live hosts ($HTTPX)"
 "$HTTPX" -l subdomain.txt -ports "$PORTS" -threads "$HTTPX_THREADS" -silent > subdomains_alive.txt
 log "    $(wc -l < subdomains_alive.txt) live hosts"
 
-log "3/6 Crawling URLs (katana)"
-katana -list subdomains_alive.txt -silent \
-  -ps -pss waybackarchive,commoncrawl,alienvault \
+log "3/6 Collecting URLs (katana live crawl + gau archives)"
+# active crawl of live hosts (failures here must not stop the pipeline)
+katana -list subdomains_alive.txt -silent -d 3 \
   -kf all -jc -fx \
-  -ef woff,css,png,svg,jpg,woff2,jpeg,gif | sort -u > allurls.txt
-log "    $(wc -l < allurls.txt) URLs"
+  -ef woff,css,png,svg,jpg,woff2,jpeg,gif > katana_urls.txt 2>katana_errors.log \
+  || err "    katana exited with errors (see katana_errors.log), continuing"
+# passive: Wayback Machine, CommonCrawl, AlienVault OTX (+ urlscan)
+gau --subs --threads 5 --timeout 60 --providers wayback,commoncrawl,otx,urlscan \
+  --blacklist woff,css,png,svg,jpg,woff2,jpeg,gif "$DOMAIN" > gau_urls.txt 2>gau_errors.log \
+  || err "    gau exited with errors (see gau_errors.log), continuing"
+cat katana_urls.txt gau_urls.txt | sort -u > allurls.txt
+log "    $(wc -l < katana_urls.txt) crawled + $(wc -l < gau_urls.txt) archived = $(wc -l < allurls.txt) unique URLs"
 
 log "4/6 Extracting JS files"
 grep -E '\.js(\?|$)' allurls.txt | sort -u > js.txt || true
