@@ -22,14 +22,13 @@ subfinder → httpx → katana → grep .js → nuclei (exposures)
 
 ## Requirements
 
-- Linux or macOS with `bash`
-- [Go](https://go.dev/dl/) 1.22+ (installed automatically if missing via apt/dnf/pacman/brew)
-- `sudo` access if Go needs to be installed
+- Linux or macOS with `bash`, `curl`, `tar`, `git`
+- [Go](https://go.dev/dl/) 1.24+. If Go is missing or older (e.g. Ubuntu's apt Go 1.18), the script downloads the latest official Go into `~/.local/go` automatically. No `sudo` needed.
 
 Tools listed in [`requirements.txt`](requirements.txt) are **checked and installed automatically** on first run:
 
 - [subfinder](https://github.com/projectdiscovery/subfinder)
-- [httpx](https://github.com/projectdiscovery/httpx) (Kali's `httpx-toolkit` is used if present)
+- [httpx](https://github.com/projectdiscovery/httpx) (Kali's `httpx-toolkit` is used if present; the unrelated Python `httpx` CLI is detected and ignored)
 - [katana](https://github.com/projectdiscovery/katana)
 - [nuclei](https://github.com/projectdiscovery/nuclei) + [nuclei-templates](https://github.com/projectdiscovery/nuclei-templates)
 
@@ -41,10 +40,10 @@ cd jsrecon
 chmod +x jsrecon.sh
 ```
 
-Make sure `~/go/bin` is on your `PATH` (the script adds it for its own run):
+The first run installs Go and all tools, which can take 10–15 minutes (nuclei is a large build). The script adds them to its own `PATH`. To use the tools outside the script too:
 
 ```bash
-echo 'export PATH=$PATH:$HOME/go/bin' >> ~/.bashrc && source ~/.bashrc
+echo 'export PATH=$HOME/.local/go/bin:$HOME/go/bin:$PATH' >> ~/.bashrc && source ~/.bashrc
 ```
 
 ## Usage
@@ -57,7 +56,7 @@ echo 'export PATH=$PATH:$HOME/go/bin' >> ~/.bashrc && source ~/.bashrc
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `-d` | Target domain (required) | — |
+| `-d` | Target domain (required). URLs like `https://example.com/` are accepted and cleaned to `example.com` | — |
 | `-o` | Output directory | `recon_<domain>` |
 | `-t` | Nuclei templates directory | `~/nuclei-templates/http/exposures/` |
 | `-c` | Nuclei concurrency | `30` |
