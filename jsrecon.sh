@@ -128,7 +128,11 @@ log "    $(wc -l < js.txt) JS files"
 
 log "5/6 Nuclei exposure scan on JS files"
 if [[ -s js.txt ]]; then
-  nuclei -l js.txt -t "$TEMPLATES" -c "$CONCURRENCY" -o nuclei_js_results.txt || true
+  # -silent: print findings only (no banner / [INF] lines); -duc: skip update check
+  nuclei -l js.txt -t "$TEMPLATES" -c "$CONCURRENCY" -silent -duc \
+    -o nuclei_js_results.txt 2>nuclei_errors.log || true
+  touch nuclei_js_results.txt
+  log "    $(wc -l < nuclei_js_results.txt) findings (saved to nuclei_js_results.txt)"
 else
   log "    no JS files, skipping"
 fi
