@@ -4,4 +4,4 @@ subfinder | github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
 httpx     | github.com/projectdiscovery/httpx/cmd/httpx@latest
 katana    | github.com/projectdiscovery/katana/cmd/katana@latest
 nuclei    | github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
-# System deps: golang (>=1.22), git, grep
+# System deps: bash, curl, tar, git, grep. Go >=1.24 is auto-installed to ~/.local/go if missing or too old
