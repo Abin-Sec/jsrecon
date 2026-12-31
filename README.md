@@ -57,7 +57,7 @@ echo 'export PATH=$HOME/.local/go/bin:$HOME/go/bin:$PATH' >> ~/.bashrc && source
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `-d` | Target domain (required). URLs like `https://example.com/` are accepted and cleaned to `example.com` | — |
+| `-d` | Target(s), required. A root domain (`example.com`) gets full subdomain enumeration; a subdomain (`app.example.com`) is scanned on its own. Separate several targets with commas. URLs like `https://example.com/` are cleaned automatically | — |
 | `-o` | Output directory | `recon_<domain>` |
 | `-t` | Nuclei templates directory | `~/nuclei-templates/http/exposures/` |
 | `-c` | Nuclei concurrency | `30` |
@@ -66,12 +66,33 @@ echo 'export PATH=$HOME/.local/go/bin:$HOME/go/bin:$PATH' >> ~/.bashrc && source
 ### Examples
 
 ```bash
+# Whole domain: enumerate all subdomains
+./jsrecon.sh -d example.com
+
+# One subdomain only (subdomain enumeration is skipped)
+./jsrecon.sh -d app.example.com
+
+# Several targets at once (comma-separated, no spaces needed)
+./jsrecon.sh -d app.example.com,app-2.example2.com
+
+# Mix: enumerate example.com, plus scan one host from another domain
+./jsrecon.sh -d example.com,api.other.com
+
 # Custom output folder and templates path
 ./jsrecon.sh -d example.com -o results -t /opt/nuclei-templates/http/exposures/
 
 # Higher nuclei concurrency
 ./jsrecon.sh -d example.com -c 50
 ```
+
+### How targets are handled
+
+| Target type | Example | Subdomain enumeration | Archive lookup (gau) |
+|-------------|---------|-----------------------|----------------------|
+| Root domain | `example.com`, `example.co.uk` | Yes (subfinder) | Domain + all subdomains |
+| Subdomain | `app.example.com` | No | That host only |
+
+The output folder is named after the first target, e.g. `recon_app.example.com`, or `recon_app.example.com_+1` when there are more targets. Use `-o` to choose your own.
 
 ## Configuration
 
