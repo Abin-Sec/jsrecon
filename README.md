@@ -20,37 +20,70 @@ subfinder → httpx → katana + gau → grep .js → nuclei (exposures)
 | 5. Secret/exposure scan on JS | nuclei | `nuclei_js_results.txt` |
 | 6. Sensitive file discovery | grep | `sensitive_files.txt` |
 
+## Supported platforms
+
+| OS | Works | How to run |
+|----|-------|------------|
+| Windows 10/11 (native) | ✅ | `jsrecon.bat -d example.com` or `python jsrecon.py -d example.com` |
+| WSL (Ubuntu, Debian, Kali…) | ✅ | `./jsrecon.sh -d example.com` |
+| Debian / Ubuntu / Kali / Arch / Fedora | ✅ | `./jsrecon.sh -d example.com` |
+| macOS (Intel & Apple Silicon) | ✅ | `./jsrecon.sh -d example.com` |
+
+The tool itself is `jsrecon.py`, written in Python with no extra packages. `jsrecon.sh` (Linux/macOS/WSL) and `jsrecon.bat` (Windows) are small launchers that find Python and run it.
+
 ## Requirements
 
-- Linux or macOS with `bash`, `curl`, `tar`, `git`
-- [Go](https://go.dev/dl/) 1.24+. If Go is missing or older (e.g. Ubuntu's apt Go 1.18), the script downloads the latest official Go into `~/.local/go` automatically. No `sudo` needed.
+- **Python 3.8+** (standard library only, no `pip install` needed)
+  - Windows: install from [python.org](https://www.python.org/downloads/) and tick **"Add python.exe to PATH"**
+  - Debian/Ubuntu/WSL: `sudo apt install python3`
+  - macOS: preinstalled on recent versions, or `brew install python`
+- **Internet access** on first run, to download Go and the tools
 
-Tools listed in [`requirements.txt`](requirements.txt) are **checked and installed automatically** on first run:
+Everything else is **checked and installed automatically** on first run. No `sudo` or admin rights needed:
 
-- [subfinder](https://github.com/projectdiscovery/subfinder)
-- [httpx](https://github.com/projectdiscovery/httpx) (Kali's `httpx-toolkit` is used if present; the unrelated Python `httpx` CLI is detected and ignored)
-- [katana](https://github.com/projectdiscovery/katana)
-- [gau](https://github.com/lc/gau)
-- [nuclei](https://github.com/projectdiscovery/nuclei) + [nuclei-templates](https://github.com/projectdiscovery/nuclei-templates)
+- **Go 1.24+**: if Go is missing or too old (e.g. Debian/Ubuntu's apt Go), the latest official Go is downloaded to `~/.local/go` (Linux/macOS) or `%LOCALAPPDATA%\jsrecon\go` (Windows)
+- The tools in [`requirements.txt`](requirements.txt):
+  - [subfinder](https://github.com/projectdiscovery/subfinder)
+  - [httpx](https://github.com/projectdiscovery/httpx) (Kali's `httpx-toolkit` is used if present; the unrelated Python `httpx` CLI is detected and ignored)
+  - [katana](https://github.com/projectdiscovery/katana)
+  - [gau](https://github.com/lc/gau)
+  - [nuclei](https://github.com/projectdiscovery/nuclei) + [nuclei-templates](https://github.com/projectdiscovery/nuclei-templates)
 
 ## Installation
+
+**Linux / macOS / WSL**
 
 ```bash
 git clone https://github.com/Abin-Sec/jsrecon.git
 cd jsrecon
-chmod +x jsrecon.sh
+chmod +x jsrecon.sh jsrecon.py
 ```
+
+**Windows (PowerShell or Command Prompt)**
+
+```powershell
+git clone https://github.com/Abin-Sec/jsrecon.git
+cd jsrecon
+```
+
+No Git? Download the ZIP from GitHub (**Code → Download ZIP**) and extract it.
 
 The first run installs Go and all tools, which can take 10–15 minutes (nuclei is a large build). The script adds them to its own `PATH`. To use the tools outside the script too:
 
-```bash
-echo 'export PATH=$HOME/.local/go/bin:$HOME/go/bin:$PATH' >> ~/.bashrc && source ~/.bashrc
-```
+- Linux/macOS/WSL: `echo 'export PATH=$HOME/.local/go/bin:$HOME/go/bin:$PATH' >> ~/.bashrc && source ~/.bashrc`
+- Windows: add `%USERPROFILE%\go\bin` to your user `PATH` (Settings → System → About → Advanced system settings → Environment Variables)
 
 ## Usage
 
 ```bash
+# Linux / macOS / WSL
 ./jsrecon.sh -d example.com
+
+# Windows
+jsrecon.bat -d example.com
+
+# Any OS
+python jsrecon.py -d example.com
 ```
 
 ### Options
@@ -59,11 +92,13 @@ echo 'export PATH=$HOME/.local/go/bin:$HOME/go/bin:$PATH' >> ~/.bashrc && source
 |------|-------------|---------|
 | `-d` | Target(s), required. A root domain (`example.com`) gets full subdomain enumeration; a subdomain (`app.example.com`) is scanned on its own. Separate several targets with commas. URLs like `https://example.com/` are cleaned automatically | — |
 | `-o` | Output directory | `recon_<domain>` |
-| `-t` | Nuclei templates directory | `~/nuclei-templates/http/exposures/` |
+| `-t` | Nuclei templates directory | auto-detected `<nuclei-templates>/http/exposures` |
 | `-c` | Nuclei concurrency | `30` |
 | `-h` | Show help | — |
 
 ### Examples
+
+Shown with `./jsrecon.sh`; on Windows use `jsrecon.bat` with the same options.
 
 ```bash
 # Whole domain: enumerate all subdomains
@@ -96,10 +131,11 @@ The output folder is named after the first target, e.g. `recon_app.example.com`,
 
 ## Configuration
 
-Defaults at the top of `jsrecon.sh` can be edited:
+Defaults at the top of `jsrecon.py` can be edited:
 
 - `PORTS` — ports probed by httpx (`80,443,8080,8000,8888,8443,81,82,8081`)
 - `HTTPX_THREADS` — httpx threads (`200`)
+- `EXCLUDE_EXT` — file extensions skipped while crawling
 
 Sensitive extensions matched: `txt log cache secret db backup yml json gz rar zip config`.
 
@@ -114,8 +150,17 @@ recon_example.com/
 ├── allurls.txt
 ├── js.txt
 ├── nuclei_js_results.txt
-└── sensitive_files.txt
+├── sensitive_files.txt
+└── *_errors.log        # tool errors (katana, gau, nuclei), for troubleshooting
 ```
+
+## Troubleshooting
+
+- **`python` opens the Microsoft Store on Windows**: install Python from python.org, or turn off the "App execution aliases" for python in Windows Settings.
+- **`Permission denied` on Linux/macOS**: run `chmod +x jsrecon.sh jsrecon.py`.
+- **`bad interpreter: /usr/bin/env: 'sh\r'`**: the launcher got Windows line endings. Fix with `sed -i 's/\r$//' jsrecon.sh`, or clone again with `git config --global core.autocrlf input`.
+- **A step returns 0 results**: check the matching `*_errors.log` in the output folder.
+- **Outdated nuclei templates**: run `nuclei -ut`.
 
 ## Disclaimer
 
