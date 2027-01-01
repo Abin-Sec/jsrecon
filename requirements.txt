@@ -1,8 +1,9 @@
-# Tools required by jsrecon.sh (installed automatically by the script if missing)
+# Tools required by jsrecon.py (installed automatically by the script if missing)
 # format: tool_binary | go install path
 subfinder | github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
 httpx     | github.com/projectdiscovery/httpx/cmd/httpx@latest
 katana    | github.com/projectdiscovery/katana/cmd/katana@latest
 gau       | github.com/lc/gau/v2/cmd/gau@latest
 nuclei    | github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
-# System deps: bash, curl, tar, git, grep. Go >=1.24 is auto-installed to ~/.local/go if missing or too old
+# System deps: Python 3.8+ only. Go >=1.24 is auto-installed if missing or too old
+# (~/.local/go on Linux/macOS, %LOCALAPPDATA%\jsrecon\go on Windows)
